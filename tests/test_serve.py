@@ -242,6 +242,17 @@ def test_hostile_filenames_are_never_paths():
     assert "/" not in safe_name("a/b/c.png") and "\\" not in safe_name("a\\b")
 
 
+def test_long_names_keep_their_extension():
+    # Truncation must not eat the suffix: a name that arrives as "...xxx" with
+    # no ".png" was "a file type Transmute does not recognise" (Linux hunt
+    # 2026-11-28). The stem gets shortened instead; the total stays <= 120.
+    n = safe_name("安 全" + "x" * 120 + ".png")
+    assert n.endswith(".png") and len(n) == 120
+    assert len(safe_name("a" * 300)) <= 120            # no suffix: plain cut
+    assert len(safe_name("a" * 110 + "." + "z" * 30)) <= 120  # odd suffix: cut
+    assert safe_name("normal.png") == "normal.png"     # short names untouched
+
+
 def test_upload_name_sanitized_server_side(server):
     code, up = server.upload("..%2F..%2Fshadow.png".replace("%2F", "/"),
                              _png())

@@ -49,7 +49,16 @@ def safe_name(raw: str) -> str:
     Backslashes become separators first: a Windows browser may send a whole
     'C:\\dir\\file' path, and on Linux '\\' is otherwise a harmless letter."""
     name = Path(str(raw or "").replace("\\", "/")).name
-    name = _SAFE.sub("_", name).strip(" .")[:120].strip()
+    name = _SAFE.sub("_", name).strip(" .").strip()
+    if len(name) > 120:
+        # Never cut the extension off: a name that loses its ".png" arrives as
+        # "a file type Transmute does not recognise" with no clue why (Linux
+        # hunt 2026-11-28). Shorten the stem, keep the suffix.
+        stem, dot, suffix = name.rpartition(".")
+        if dot and stem and 0 < len(suffix) <= 12:
+            name = stem[:120 - len(suffix) - 1] + "." + suffix
+        else:
+            name = name[:120]
     return name or "file"
 
 

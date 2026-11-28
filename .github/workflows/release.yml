@@ -266,17 +266,24 @@ jobs:
           repository for full credits, licenses and links — with thanks to every
           upstream project).
 
-          Fixes in this build (found by end-to-end testing in a real Windows VM):
-          - Windows document conversions (docx → PDF/ODT/RTF/HTML/Markdown/txt)
-          work again: the conversion ran against LibreOffice's console binary,
-          which exits silently with no output on Windows; it now runs through
-          the launcher (no console popups).
-          - Audio targets mux into real containers: `vorbis` → `.ogg`,
-          raw PCM → `.wav` (they were refused as "unknown audio target").
-          - Picture conversions that would grow the file now say
-          "output would be N% bigger: original kept" instead of a negative percentage.
-          - The Windows zip no longer carries the build machine's smoke log,
-          and `README-Windows.txt` ships beside the zip in this release.
+          Fixes in this build:
+          - Every upload card now has a Remove button — including cards for
+           file types with no targets (a .sha256, for example), which
+           previously sat on the list with no button, no way off, and their
+           bytes left on the server. Remove deletes the card, its record and
+           the uploaded file, refuses while an unfinished job still needs
+           the file, and asks for the portal password like every other door.
+          - The page grew a collapsible help section with the format table:
+           what converts to what on YOUR machine, from the same runtime
+           probe that greys out the buttons — measured, not promised.
+          - Carried in from v0.2.6.2/v0.2.6.3: Windows document conversions
+           (docx → PDF/ODT/RTF/HTML/Markdown/txt) run through the launcher
+           (no console popups), vorbis muxes into .ogg and raw PCM into
+           .wav, oversized picture conversions say "output would be N%
+           bigger: original kept", long filenames keep their extension when
+           the path must be shortened, and the zip carries no build-machine
+           smoke log.
+          - `README-Windows.txt` ships beside the zip in this release.
 
           Install the engines once:
 

@@ -342,6 +342,32 @@ class ServeState:
             self.events.append("jobs_forgotten", cleared=n)
         return n
 
+    def discard(self, upload_id: str) -> int:
+        """The web 'Remove' button: forget one upload and delete the file
+        this service received for it - including the unsupported files that
+        were only ever a mistake on someone's drop list.
+
+        Refuses while a live job still needs the source: never pull the
+        ground out from under running work (cancel first, then remove)."""
+        up = self.uploads.get(upload_id)
+        if up is None:
+            raise LookupError("upload not found - it was already removed")
+        for rec in self.journal.records.values():
+            # the journal's own terminal set is the whole rule: while ANY
+            # job for this file could still run (queued, paused, interrupted,
+            # retry-pending...) its source must stay on disk
+            if not rec.terminal and Path(rec.src) == up.path:
+                raise ValueError("a job for this file is not finished yet - "
+                                 "press 'Cancel queued' first")
+        del self.uploads[upload_id]
+        try:
+            up.path.unlink(missing_ok=True)
+            up.path.parent.rmdir()  # uploads/<id>/ held only this one file
+        except OSError:
+            pass  # a vanished file must never block the removal
+        self.events.append("upload_discarded", upload_id=upload_id)
+        return 1
+
     # ------------------------------------------------------------- worker
     def wake(self) -> None:
         self._wake.set()

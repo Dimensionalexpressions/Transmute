@@ -542,6 +542,56 @@ def test_clear_finished_forgets_rows_and_frees_outputs(server):
     assert server.post_json("/api/clear_finished", {})[1] == {"cleared": 0}
 
 
+def test_remove_clears_an_unsupported_upload(server):
+    # the real complaint: a .sha256 has nothing to convert to, and until
+    # now nothing could clear its card. Remove must delete the bytes too.
+    code, up = server.upload("Dose-0.1.3Alpha.zip.sha256", b"deadbeef  Dose.zip\n")
+    assert code == 200 and up["category"] is None
+    path = server.state.uploads[up["upload_id"]].path
+    assert path.is_file()
+    code, got = server.post_json("/api/discard", {"upload_id": up["upload_id"]})
+    assert code == 200 and got == {"removed": 1}
+    assert not path.exists() and up["upload_id"] not in server.state.uploads
+    assert not path.parent.exists()  # the uploads/<id> folder is gone too
+    # a second Remove answers honestly instead of pretending to succeed
+    assert server.post_json("/api/discard", {"upload_id": up["upload_id"]})[0] == 404
+
+
+def test_remove_refuses_while_a_job_still_needs_the_file(server):
+    from transmute.runner.journal import JournalRecord
+    code, up = server.upload("a.png", _png())
+    assert code == 200
+    path = server.state.uploads[up["upload_id"]].path
+    # an unfinished job on this exact upload is the guard's whole point
+    server.state.journal.append(JournalRecord(
+        job_id="busy-job", src=str(path),
+        dst=str(server.state.outputs_dir / "a.webp"), category="image"))
+    code, got = server.post_json("/api/discard", {"upload_id": up["upload_id"]})
+    assert code == 409 and "cancel" in got.get("detail", "").lower()
+    assert path.is_file()  # the refusal changed nothing
+    # Cancel queued makes the job terminal; then Remove is free to delete
+    assert server.post_json("/api/cancel", {})[0] == 200
+    code, got = server.post_json("/api/discard", {"upload_id": up["upload_id"]})
+    assert code == 200 and got == {"removed": 1}
+    assert not path.exists()
+
+
+def test_remove_is_the_password_door_too(tmp_path):
+    srv = _Server(tmp_path / "rm", auth_token="sekret")
+    try:
+        assert srv.post_json("/api/discard", {"upload_id": "x"})[0] == 401
+    finally:
+        srv.close()
+
+
+def test_page_explains_itself_and_offers_removal(server):
+    code, raw = server.get("/")
+    html = raw.decode()
+    assert code == 200
+    assert "Remove" in html and "/api/discard" in html
+    assert 'id="fmt"' in html and "what this machine converts" in html.lower()
+
+
 def test_clear_finished_needs_the_password_too(tmp_path):
     srv = _Server(tmp_path / "cf", auth_token="sekret")
     try:

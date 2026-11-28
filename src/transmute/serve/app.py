@@ -181,15 +181,27 @@ def create_app(state: ServeState | None = None) -> FastAPI:
         return FileResponse(dst, filename=dst.name,
                             media_type="application/octet-stream")
 
-    # queue-level controls the browser exposes (same code as the GUI uses)
+    # queue-level controls the browser exposes (same code as the GUI uses).
+    # discard carries which upload; the body stays optional so the old
+    # bodyless buttons (cancel/resume/clear) keep working exactly as before
     @app.post("/api/{action}")
-    def queue_action(action: str) -> dict[str, int]:
+    async def queue_action(action: str,
+                           body: dict[str, Any] | None = None,
+                           ) -> dict[str, Any]:
         if action == "cancel":
             return {"cancelled": st.queue.cancel_all()}
         if action == "resume":
             return {"resumed": st.queue.resume_all()}
         if action == "clear_finished":
             return {"cleared": st.clear_finished()}
+        if action == "discard":
+            try:
+                removed = st.discard(str((body or {}).get("upload_id") or ""))
+            except LookupError as exc:
+                raise HTTPException(404, str(exc))
+            except ValueError as exc:
+                raise HTTPException(409, str(exc))
+            return {"removed": removed}
         raise HTTPException(404, "unknown action")
 
     return app
